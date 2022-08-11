@@ -1,0 +1,139 @@
+[
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=dbku.tv&sz=%size%",
+        "fileHash": "sha256-3bad99971aa6dfadf4ada664ff3cbaa3d6a4983ee44134b0622b747e09f9cf0b",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/tanchonglim/minor-stream-plugin",
+        "fileSize": 36106,
+        "status": 1,
+        "language": "zh",
+        "authors": [
+            "minor"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "AsianDrama",
+            "Anime"
+        ],
+        "version": 2,
+        "internalName": "DbkuProvider",
+        "description": "\u72ec\u64ad\u5e93 Dbku (dbku.tv) - Chinese, Taiwanese/Thai, Japanese/Korean dramas, Movies, Variety, Anime, Short dramas",
+        "url": "https://raw.githubusercontent.com/tanchonglim/minor-stream-plugin/builds/DbkuProvider.cs3",
+        "name": "DbkuProvider"
+    },
+    {
+        "iconUrl": "https://dnvod.org/static/dnvod/icon.png",
+        "fileHash": "sha256-da6387706fb99b84920517c57aa4d5808456a7963897997f4b43041819d41ae8",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/tanchonglim/minor-stream-plugin",
+        "fileSize": 20814,
+        "status": 1,
+        "language": "zh",
+        "authors": [
+            "minor"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "Documentary"
+        ],
+        "version": 8,
+        "internalName": "DnvodProvider",
+        "description": "Chinese streaming site - Movies, TV Shows, Anime, Variety, Documentaries",
+        "url": "https://raw.githubusercontent.com/tanchonglim/minor-stream-plugin/builds/DnvodProvider.cs3",
+        "name": "DnvodProvider"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=gimy.se&sz=%size%",
+        "fileHash": "sha256-748f4f64b5a11c1af00ac02183f080c8afc3b743ea5b3302260854fedd45bead",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/tanchonglim/minor-stream-plugin",
+        "fileSize": 35613,
+        "status": 1,
+        "language": "zh",
+        "authors": [
+            "minor"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AnimeMovie",
+            "Documentary"
+        ],
+        "version": 3,
+        "internalName": "GimyProvider",
+        "description": "\u5287\u8ff7 Gimy (gimy.se) - Movies, TV Shows, Variety, Anime, Documentaries",
+        "url": "https://raw.githubusercontent.com/tanchonglim/minor-stream-plugin/builds/GimyProvider.cs3",
+        "name": "GimyProvider"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=kuhh4jo.com&sz=64",
+        "fileHash": "sha256-8215c769ceaa723eda60b3f54cd90c23534e7325f34331099b78e49e32eb4253",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/tanchonglim/minor-stream-plugin",
+        "fileSize": 30466,
+        "status": 1,
+        "language": "zh",
+        "authors": [
+            "minor"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime"
+        ],
+        "version": 5,
+        "internalName": "Kuhh4joProvider",
+        "description": "\u7231\u7535\u5f71 - Chinese streaming site - Movies, TV Shows, Anime, Variety",
+        "url": "https://raw.githubusercontent.com/tanchonglim/minor-stream-plugin/builds/Kuhh4joProvider.cs3",
+        "name": "Kuhh4joProvider"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=ppnix.com&sz=%size%",
+        "fileHash": "sha256-6034cde507b1de93130b67a8b4eeb021e0a4bf478a727745bd9cc0cebd985d6f",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/tanchonglim/minor-stream-plugin",
+        "fileSize": 17473,
+        "status": 1,
+        "language": "zh",
+        "authors": [
+            "minor"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 3,
+        "internalName": "PpnixProvider",
+        "description": "PPnix (ppnix.com) - Movies & TV Shows with Chinese/English subtitles",
+        "url": "https://raw.githubusercontent.com/tanchonglim/minor-stream-plugin/builds/PpnixProvider.cs3",
+        "name": "PpnixProvider"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=uvod.tv&sz=%size%",
+        "fileHash": "sha256-b124f2584208f3610a8888e0485ae72e80d10bbea05af4d321c245bd144d981e",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/tanchonglim/minor-stream-plugin",
+        "fileSize": 42282,
+        "status": 1,
+        "language": "zh",
+        "authors": [
+            "minor"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "Documentary",
+            "Cartoon"
+        ],
+        "version": 4,
+        "internalName": "UvodProvider",
+        "description": "\u4f18\u89c6\u9891 UVOD (uvod.tv) - Movies, TV Shows, Variety, Anime, Documentaries",
+        "url": "https://raw.githubusercontent.com/tanchonglim/minor-stream-plugin/builds/UvodProvider.cs3",
+        "name": "UvodProvider"
+    }
+]
