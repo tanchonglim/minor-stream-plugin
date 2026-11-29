@@ -4,7 +4,6 @@ import android.util.Base64
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.lagradost.cloudstream3.*
-import com.lagradost.cloudstream3.LoadResponse.Companion.addActors
 import com.lagradost.cloudstream3.utils.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -59,7 +58,7 @@ class UvodProvider : MainAPI() {
     private val clientPrivate by lazy {
         KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(Base64.decode(PRIVATE_KEY, Base64.DEFAULT)))
     }
-    private val iv = IvParameterSpec("abcdefghijklmnop".toByteArray())
+    private val ivSpec = IvParameterSpec("abcdefghijklmnop".toByteArray())
     private val keyChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"
 
     private fun b64(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.NO_WRAP)
@@ -67,7 +66,7 @@ class UvodProvider : MainAPI() {
     private fun encryptBody(plain: String): String {
         val key = (1..32).map { keyChars.random() }.joinToString("")
         val aes = Cipher.getInstance("AES/CBC/PKCS5Padding").apply {
-            init(Cipher.ENCRYPT_MODE, SecretKeySpec(key.toByteArray(), "AES"), iv)
+            init(Cipher.ENCRYPT_MODE, SecretKeySpec(key.toByteArray(), "AES"), ivSpec)
         }
         val rsa = Cipher.getInstance("RSA/ECB/PKCS1Padding").apply { init(Cipher.ENCRYPT_MODE, serverPublic) }
         return b64(aes.doFinal(plain.toByteArray())) + "." + b64(rsa.doFinal(key.toByteArray()))
@@ -79,7 +78,7 @@ class UvodProvider : MainAPI() {
         val rsa = Cipher.getInstance("RSA/ECB/PKCS1Padding").apply { init(Cipher.DECRYPT_MODE, clientPrivate) }
         val key = rsa.doFinal(Base64.decode(parts[1], Base64.DEFAULT))
         val aes = Cipher.getInstance("AES/CBC/PKCS5Padding").apply {
-            init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), iv)
+            init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), ivSpec)
         }
         return String(aes.doFinal(Base64.decode(parts[0], Base64.DEFAULT)), Charsets.UTF_8)
     }
@@ -151,12 +150,18 @@ class UvodProvider : MainAPI() {
         )
     }
 
-    override suspend fun search(query: String): List<SearchResponse> {
+    override suspend fun search(query: String): List<SearchResponse> =
+        search(query, 1).items
+
+    // Same endpoint as listing, filtered by keyword; the site adds need_fragment=1 for searches
+    override suspend fun search(query: String, page: Int): SearchResponseList {
         val data = api(
             "/video/list",
-            mapOf("keyword" to query, "page" to 1, "pagesize" to 40, "need_fragment" to 1)
+            mapOf("keyword" to query.trim(), "page" to page, "pagesize" to PAGE_SIZE, "need_fragment" to 1)
         )
-        return data.path("video_list").mapNotNull { it.toSearchResult() }
+        val items = data.path("video_list").mapNotNull { it.toSearchResult() }
+        val total = data.path("video_total").asInt()
+        return newSearchResponseList(items, page * PAGE_SIZE < total)
     }
 
     override suspend fun load(url: String): LoadResponse {
@@ -193,7 +198,7 @@ class UvodProvider : MainAPI() {
                 this.plot = plot
                 this.tags = tags
                 this.recommendations = recommendations
-                addActors(actors)
+                this.actors = actors?.map { ActorData(Actor(it)) }
             }
         } else {
             newTvSeriesLoadResponse(title, url, type, episodes) {
@@ -202,7 +207,7 @@ class UvodProvider : MainAPI() {
                 this.plot = plot
                 this.tags = tags
                 this.recommendations = recommendations
-                addActors(actors)
+                this.actors = actors?.map { ActorData(Actor(it)) }
             }
         }
     }

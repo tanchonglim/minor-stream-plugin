@@ -1,7 +1,6 @@
 package com.example
 
 import com.lagradost.cloudstream3.*
-import com.lagradost.cloudstream3.LoadResponse.Companion.addActors
 import com.lagradost.cloudstream3.utils.*
 import okhttp3.Interceptor
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -61,13 +60,20 @@ class PpnixProvider : MainAPI() {
         )
     }
 
-    override suspend fun search(query: String): List<SearchResponse> {
+    override suspend fun search(query: String): List<SearchResponse> =
+        search(query, 1).items
+
+    // Page 1: /cn/search/{word}--.html, page n: /cn/search/{word}-{n-1}-.html (24 per page)
+    override suspend fun search(query: String, page: Int): SearchResponseList {
         // The site's own search replaces "-" (its path separator) with spaces
-        val word = URLEncoder.encode(query.replace("-", " "), "UTF-8").replace("+", "%20")
-        val document = app.get("$mainUrl/cn/search/$word--.html", headers = headers).document
-        return document.select(".lists-content li")
+        val word = URLEncoder.encode(query.trim().replace("-", " "), "UTF-8").replace("+", "%20")
+        val pageSegment = if (page <= 1) "" else "${page - 1}"
+        val document = app.get("$mainUrl/cn/search/$word-$pageSegment-.html", headers = headers).document
+        val items = document.select(".lists-content li")
             .mapNotNull { it.toSearchResult() }
             .distinctBy { it.url }
+        val hasNext = document.selectFirst(".pagination li.next-page a") != null
+        return newSearchResponseList(items, hasNext)
     }
 
     override suspend fun load(url: String): LoadResponse {
@@ -110,7 +116,7 @@ class PpnixProvider : MainAPI() {
                 this.plot = plot
                 this.tags = tags
                 this.recommendations = recommendations
-                addActors(actors)
+                this.actors = actors?.map { ActorData(Actor(it)) }
             }
         } else {
             val episodes = params.mapIndexed { index, param ->
@@ -125,7 +131,7 @@ class PpnixProvider : MainAPI() {
                 this.plot = plot
                 this.tags = tags
                 this.recommendations = recommendations
-                addActors(actors)
+                this.actors = actors?.map { ActorData(Actor(it)) }
             }
         }
     }
