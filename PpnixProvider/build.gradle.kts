@@ -1,4 +1,4 @@
-version = 1
+version = 2
 
 cloudstream {
     description = "PPnix (ppnix.com) - Movies & TV Shows with Chinese/English subtitles"
