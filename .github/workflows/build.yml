@@ -67,7 +67,15 @@ jobs:
         run: |
           cd $GITHUB_WORKSPACE/src
           chmod +x gradlew
-          ./gradlew make makePluginsJson
+          # The cloudstream gradle plugin is a JitPack -SNAPSHOT; right after an upstream push JitPack
+          # can point -SNAPSHOT at a commit it hasn't finished building yet. Retry with a pause.
+          # Retries pass --refresh-dependencies so Gradle doesn't reuse its cached "not found".
+          for attempt in 1 2 3 4; do
+            ./gradlew make makePluginsJson $([ "$attempt" -gt 1 ] && echo --refresh-dependencies) && break
+            if [ "$attempt" = 4 ]; then exit 1; fi
+            echo "Build failed (attempt $attempt), retrying in $((attempt * 60))s..."
+            sleep $((attempt * 60))
+          done
           cp **/build/*.cs3 $GITHUB_WORKSPACE/builds
           cp build/plugins.json $GITHUB_WORKSPACE/builds
 
