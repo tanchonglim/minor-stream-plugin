@@ -1,0 +1,273 @@
+package com.example
+
+import android.util.Base64
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.lagradost.cloudstream3.*
+import com.lagradost.cloudstream3.utils.*
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.net.URLEncoder
+import java.security.KeyFactory
+import java.security.MessageDigest
+import java.security.spec.PKCS8EncodedKeySpec
+import java.security.spec.X509EncodedKeySpec
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * uvod.tv is a Vue SPA backed by api-h5.uvod.tv. Every request/response body is
+ * "{AES-256-CBC(json, randomKey) base64}.{RSA-PKCS1(randomKey) base64}" (IV "abcdefghijklmnop"),
+ * and requests carry X-SIGNATURE = md5("{token}-{lowercase(qs(sorted non-empty params))}-{ts}").
+ * Both RSA keys are hardcoded in the site's js/chunk-common bundle (they are one key pair).
+ */
+class UvodProvider : MainAPI() {
+    override var mainUrl = "https://www.uvod.tv"
+    override var name = "优视频"
+    override var lang = "zh"
+    override val hasMainPage = true
+    override val supportedTypes = setOf(
+        TvType.Movie,
+        TvType.TvSeries,
+        TvType.Anime,
+        TvType.Documentary,
+        TvType.Cartoon
+    )
+
+    private val apiUrl = "https://api-h5.uvod.tv"
+
+    override val mainPage = mainPageOf(
+        "101" to "电视剧",
+        "100" to "电影",
+        "102" to "综艺",
+        "103" to "动漫",
+        "105" to "纪录片",
+        "106" to "粤台专区",
+        "107" to "儿童",
+        "104" to "体育",
+    )
+
+    private val mapper = jacksonObjectMapper()
+
+    // ---- crypto -------------------------------------------------------------------------------
+
+    private val serverPublic by lazy {
+        KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(Base64.decode(PUBLIC_KEY, Base64.DEFAULT)))
+    }
+    private val clientPrivate by lazy {
+        KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(Base64.decode(PRIVATE_KEY, Base64.DEFAULT)))
+    }
+    private val iv = IvParameterSpec("abcdefghijklmnop".toByteArray())
+    private val keyChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"
+
+    private fun b64(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.NO_WRAP)
+
+    private fun encryptBody(plain: String): String {
+        val key = (1..32).map { keyChars.random() }.joinToString("")
+        val aes = Cipher.getInstance("AES/CBC/PKCS5Padding").apply {
+            init(Cipher.ENCRYPT_MODE, SecretKeySpec(key.toByteArray(), "AES"), iv)
+        }
+        val rsa = Cipher.getInstance("RSA/ECB/PKCS1Padding").apply { init(Cipher.ENCRYPT_MODE, serverPublic) }
+        return b64(aes.doFinal(plain.toByteArray())) + "." + b64(rsa.doFinal(key.toByteArray()))
+    }
+
+    private fun decryptBody(body: String): String {
+        val parts = body.trim().trim('"').split(".")
+        if (parts.size != 2) throw ErrorLoadingException("Unexpected response")
+        val rsa = Cipher.getInstance("RSA/ECB/PKCS1Padding").apply { init(Cipher.DECRYPT_MODE, clientPrivate) }
+        val key = rsa.doFinal(Base64.decode(parts[1], Base64.DEFAULT))
+        val aes = Cipher.getInstance("AES/CBC/PKCS5Padding").apply {
+            init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), iv)
+        }
+        return String(aes.doFinal(Base64.decode(parts[0], Base64.DEFAULT)), Charsets.UTF_8)
+    }
+
+    private fun md5(s: String) = MessageDigest.getInstance("MD5").digest(s.toByteArray())
+        .joinToString("") { "%02x".format(it) }
+
+    /** Mirrors qs.stringify (RFC 3986, like encodeURIComponent). */
+    private fun encodeComponent(s: String) = URLEncoder.encode(s, "UTF-8")
+        .replace("+", "%20").replace("*", "%2A").replace("%7E", "~")
+
+    private suspend fun api(path: String, params: Map<String, Any>): JsonNode {
+        val query = params.filterValues { it != 0 && it != "" && it != "0" && it != false }
+            .toSortedMap()
+            .entries.joinToString("&") { "${encodeComponent(it.key)}=${encodeComponent(it.value.toString())}" }
+            .lowercase()
+        val ts = System.currentTimeMillis().toString()
+        val body = encryptBody(mapper.writeValueAsString(params))
+        val text = app.post(
+            "$apiUrl$path",
+            headers = mapOf(
+                "X-TOKEN" to "",
+                "X-TIMESTAMP" to ts,
+                "X-SIGNATURE" to md5("-$query-$ts"),
+                "Origin" to mainUrl,
+            ),
+            referer = "$mainUrl/",
+            requestBody = body.toRequestBody("application/json".toMediaType())
+        ).text
+        val json = mapper.readTree(decryptBody(text))
+        val error = json.path("error").asInt(-1)
+        if (error != 0) throw ErrorLoadingException(json.path("message").asText("API error $error"))
+        return json.path("data")
+    }
+
+    // ---- helpers ------------------------------------------------------------------------------
+
+    private fun typeOf(parentCategoryId: Int): TvType = when (parentCategoryId) {
+        100 -> TvType.Movie
+        103 -> TvType.Anime
+        105 -> TvType.Documentary
+        107 -> TvType.Cartoon
+        else -> TvType.TvSeries
+    }
+
+    private fun detailUrl(id: String) = "$mainUrl/play?video_id=$id"
+
+    private fun JsonNode.toSearchResult(): SearchResponse? {
+        val id = path("id").asText().ifBlank { return null }
+        val title = path("title").asText().ifBlank { return null }
+        return newMovieSearchResponse(title, detailUrl(id), typeOf(path("parent_category_id").asInt())) {
+            this.posterUrl = path("pic").asText().ifBlank { null }
+            this.year = path("year").asText().toIntOrNull()
+        }
+    }
+
+    // ---- MainAPI ------------------------------------------------------------------------------
+
+    override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
+        val data = api(
+            "/video/list",
+            mapOf("parent_category_id" to request.data.toInt(), "page" to page, "pagesize" to PAGE_SIZE)
+        )
+        val items = data.path("video_list").mapNotNull { it.toSearchResult() }
+        val total = data.path("video_total").asInt()
+        return newHomePageResponse(
+            HomePageList(request.name, items, isHorizontalImages = false),
+            hasNext = page * PAGE_SIZE < total
+        )
+    }
+
+    override suspend fun search(query: String): List<SearchResponse> {
+        val data = api(
+            "/video/list",
+            mapOf("keyword" to query, "page" to 1, "pagesize" to 40, "need_fragment" to 1)
+        )
+        return data.path("video_list").mapNotNull { it.toSearchResult() }
+    }
+
+    override suspend fun load(url: String): LoadResponse {
+        val id = Regex("""video_id=(\d+)""").find(url)?.groupValues?.get(1)
+            ?: throw ErrorLoadingException("Invalid url")
+        val data = api("/video/info", mapOf("id" to id.toInt()))
+        val video = data.path("video")
+        val title = video.path("title").asText().ifBlank { throw ErrorLoadingException("No title found") }
+        val type = typeOf(video.path("parent_category_id").asInt())
+        val poster = video.path("pic").asText().ifBlank { null }
+        val year = video.path("year").asText().toIntOrNull()
+        val plot = video.path("description").asText().trim().ifBlank { null }
+        val score = video.path("score").asText().toDoubleOrNull()?.takeIf { it > 0 }
+        val actors = video.path("starring").asText()
+            .split("，", ",", "/", "  ").map { it.trim() }.filter { it.isNotEmpty() }
+        val tags = listOf(video.path("region").asText(), video.path("language").asText())
+            .filter { it.isNotBlank() }
+        val recommendations = data.path("related_list").mapNotNull { it.toSearchResult() }
+
+        // Episode data: "{videoId}:::{fragmentId}:::{quality},{quality}..."
+        val fragments = data.path("video_fragment_list").toList()
+        val episodes = fragments.mapIndexed { index, frag ->
+            val symbol = frag.path("symbol").asText()
+            val qualities = frag.path("qualities").joinToString(",") { it.asText() }
+            newEpisode("$id:::${frag.path("id").asText()}:::$qualities") {
+                this.name = if (symbol.toIntOrNull() != null) "第${symbol}集" else symbol.ifBlank { null }
+                this.episode = symbol.toIntOrNull() ?: (index + 1)
+            }
+        }
+
+        return if (type == TvType.Movie && episodes.size <= 1) {
+            newMovieLoadResponse(title, url, type, episodes.firstOrNull()?.data ?: "$id:::0:::") {
+                this.posterUrl = poster
+                this.year = year
+                this.plot = plot
+                this.tags = tags
+                this.score = score?.let { Score.from10(it) }
+                this.recommendations = recommendations
+                addActors(actors)
+            }
+        } else {
+            newTvSeriesLoadResponse(title, url, type, episodes) {
+                this.posterUrl = poster
+                this.year = year
+                this.plot = plot
+                this.tags = tags
+                this.score = score?.let { Score.from10(it) }
+                this.recommendations = recommendations
+                addActors(actors)
+            }
+        }
+    }
+
+    override suspend fun loadLinks(
+        data: String,
+        isCasting: Boolean,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        val parts = data.split(":::")
+        val videoId = parts.getOrNull(0)?.toIntOrNull() ?: return false
+        val fragmentId = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 } ?: return false
+        val qualities = parts.getOrNull(2).orEmpty().split(",").mapNotNull { it.toIntOrNull() }
+            .ifEmpty { listOf(3) }
+            .sortedDescending()
+
+        val seen = mutableSetOf<String>()
+        var found = false
+        // The server may silently fall back to another quality; dedupe by the returned quality
+        qualities.amap { quality ->
+            val source = try {
+                api(
+                    "/video/source",
+                    mapOf("video_id" to videoId, "video_fragment_id" to fragmentId, "quality" to quality)
+                ).path("video_soruce") // sic
+            } catch (_: Exception) {
+                return@amap
+            }
+            val url = source.path("url").asText().ifBlank { return@amap }
+            val actualQuality = source.path("quality").asInt(quality)
+            synchronized(seen) { if (!seen.add("$actualQuality")) return@amap }
+            callback.invoke(
+                newExtractorLink(
+                    source = this.name,
+                    name = "$name ${QUALITY_NAMES[actualQuality] ?: ""}".trim(),
+                    url = url,
+                    type = if (url.contains(".m3u8")) ExtractorLinkType.M3U8 else INFER_TYPE
+                ) {
+                    this.referer = "$mainUrl/"
+                    this.quality = QUALITY_VALUES[actualQuality] ?: Qualities.Unknown.value
+                }
+            )
+            found = true
+        }
+        return found
+    }
+
+    companion object {
+        private const val PAGE_SIZE = 24
+
+        private val QUALITY_NAMES = mapOf(1 to "360P", 2 to "480P", 3 to "720P", 4 to "1080P")
+        private val QUALITY_VALUES = mapOf(
+            1 to Qualities.P360.value,
+            2 to Qualities.P480.value,
+            3 to Qualities.P720.value,
+            4 to Qualities.P1080.value,
+        )
+
+        private const val PUBLIC_KEY =
+            "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCeBQWotWOpsuPn3PAA+bcmM8YDfEOzPz7hb/vItV43vBJV2FcM72Hdcv3DccIFuEV9LQ8vcmuetld98eksja9vQ1Ol8rTnjpTpMbd4HedevSuIhWidJdMAOJKDE3AgGFcQvQePs80uXY2JhTLkRn2ICmDR/fb32OwWY3QGOvLcuQIDAQAB"
+
+        private const val PRIVATE_KEY =
+            "MIICdwIBADANBgkqhkiG9w0BAQEFAASCAmEwggJdAgEAAoGBAJ4FBai1Y6my4+fc8AD5tyYzxgN8Q7M/PuFv+8i1Xje8ElXYVwzvYd1y/cNxwgW4RX0tDy9ya562V33x6SyNr29DU6XytOeOlOkxt3gd5169K4iFaJ0l0wA4koMTcCAYVxC9B4+zzS5djYmFMuRGfYgKYNH99vfY7BZjdAY68ty5AgMBAAECgYB1rbvHJj5wVF7Rf4Hk2BMDCi9+zP4F8SW88Y6KrDbcPt1QvOonIea56jb9ZCxf4hkt3W6foRBwg86oZo2FtoZcpCJ+rFqUM2/wyV4CuzlL0+rNNSq7bga7d7UVld4hQYOCffSMifyF5rCFNH1py/4Dvswmpi5qljf+dPLSlxXl2QJBAMzPJ/QPAwcf5K5nngQtbZCD3nqDFpRixXH4aUAIZcDzS1RNsHrT61mEwZ/thQC2BUJTQNpGOfgh5Ecd1MnURwsCQQDFhAFfmvK7svkygoKXt55ARNZy9nmme0StMOfdb4Q2UdJjfw8+zQNtKFOM7VhB7ijHcfFuGsE7UeXBe20ng/XLAkEAv9SoT2hgJaQxxUk4MCF8pgddstJlq8Z3uTA7JMa4x+kZfXTm/6TOo6I82VbXZLsYYe8op0lvsoHMFvBSBljV0QJBAKhxyoYRa98dZB5qZRskciaXTlge0WJkkA4vvh3/o757izRlQMgrKTfng1GVfIZFqKtnBiIDWTXQw2N9cnqXtH8CQAx+CD5tl1iT0cMdjvlMg2two3SnpOjpo7gALgumIDHAmsUWhocLtcrnJI032VQSUkNnLq9zEIfmHDz0TPVNHBQ="
+    }
+}
