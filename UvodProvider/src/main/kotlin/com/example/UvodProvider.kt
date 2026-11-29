@@ -162,11 +162,20 @@ class UvodProvider : MainAPI() {
     override suspend fun search(query: String): List<SearchResponse> =
         search(query, 1).items
 
-    // Same endpoint as listing, filtered by keyword; the site adds need_fragment=1 for searches
+    // uvod only matches Simplified characters (甄嬛传 works, 甄嬛傳 doesn't), so search the
+    // converted query first and fall back to the query as typed.
     override suspend fun search(query: String, page: Int): SearchResponseList {
+        val typed = query.trim()
+        val simplified = ChineseConvert.toSimplified(typed)
+        val results = searchPage(simplified, page)
+        return if (page == 1 && results.items.isEmpty() && simplified != typed) searchPage(typed, page) else results
+    }
+
+    // Same endpoint as listing, filtered by keyword; the site adds need_fragment=1 for searches
+    private suspend fun searchPage(keyword: String, page: Int): SearchResponseList {
         val data = api(
             "/video/list",
-            mapOf("keyword" to query.trim(), "page" to page, "pagesize" to PAGE_SIZE, "need_fragment" to 1)
+            mapOf("keyword" to keyword, "page" to page, "pagesize" to PAGE_SIZE, "need_fragment" to 1)
         )
         val items = data.path("video_list").mapNotNull { it.toSearchResult() }
         val total = data.path("video_total").asInt()

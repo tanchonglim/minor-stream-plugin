@@ -1,4 +1,4 @@
-version = 1
+version = 2
 
 cloudstream {
     description = "独播库 Dbku (dbku.tv) - Chinese, Taiwanese/Thai, Japanese/Korean dramas, Movies, Variety, Anime, Short dramas"
