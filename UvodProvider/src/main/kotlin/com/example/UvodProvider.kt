@@ -168,7 +168,6 @@ class UvodProvider : MainAPI() {
         val poster = video.path("pic").asText().ifBlank { null }
         val year = video.path("year").asText().toIntOrNull()
         val plot = video.path("description").asText().trim().ifBlank { null }
-        val score = video.path("score").asText().toDoubleOrNull()?.takeIf { it > 0 }
         val actors = video.path("starring").asText()
             .split("，", ",", "/", "  ").map { it.trim() }.filter { it.isNotEmpty() }
         val tags = listOf(video.path("region").asText(), video.path("language").asText())
@@ -192,7 +191,6 @@ class UvodProvider : MainAPI() {
                 this.year = year
                 this.plot = plot
                 this.tags = tags
-                this.score = score?.let { Score.from10(it) }
                 this.recommendations = recommendations
                 addActors(actors)
             }
@@ -202,7 +200,6 @@ class UvodProvider : MainAPI() {
                 this.year = year
                 this.plot = plot
                 this.tags = tags
-                this.score = score?.let { Score.from10(it) }
                 this.recommendations = recommendations
                 addActors(actors)
             }

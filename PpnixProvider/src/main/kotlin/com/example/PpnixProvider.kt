@@ -86,7 +86,6 @@ class PpnixProvider : MainAPI() {
         val title = h1?.ownText()?.trim()?.ifEmpty { null }
             ?: throw ErrorLoadingException("No title found")
         val year = h1.selectFirst("span")?.text()?.trim('(', ')', ' ')?.toIntOrNull()
-        val rating = h1.selectFirst("span.rate")?.text()?.toDoubleOrNull()?.takeIf { it > 0 }
         val poster = header.selectFirst("img.thumb")?.attr("src")
 
         // Each row is "{label}：<span>{value}</span>"
@@ -109,7 +108,6 @@ class PpnixProvider : MainAPI() {
                 this.year = year
                 this.plot = plot
                 this.tags = tags
-                this.score = rating?.let { Score.from10(it) }
                 this.recommendations = recommendations
                 addActors(actors)
             }
@@ -125,7 +123,6 @@ class PpnixProvider : MainAPI() {
                 this.year = year
                 this.plot = plot
                 this.tags = tags
-                this.score = rating?.let { Score.from10(it) }
                 this.recommendations = recommendations
                 addActors(actors)
             }
@@ -178,10 +175,11 @@ class PpnixProvider : MainAPI() {
         return Interceptor { chain ->
             val url = chain.request().url
             val response = chain.proceed(chain.request())
-            if (url.host.endsWith("ppnix.com") && url.encodedPath.endsWith("/key") && response.isSuccessful) {
-                val body = response.body.bytes()
-                val key = if (body.size > 16) body.copyOf(16) else body
-                response.newBuilder().body(key.toResponseBody(response.body.contentType())).build()
+            val body = response.body
+            if (body != null && url.host.endsWith("ppnix.com") && url.encodedPath.endsWith("/key") && response.isSuccessful) {
+                val bytes = body.bytes()
+                val key = if (bytes.size > 16) bytes.copyOf(16) else bytes
+                response.newBuilder().body(key.toResponseBody(body.contentType())).build()
             } else {
                 response
             }
