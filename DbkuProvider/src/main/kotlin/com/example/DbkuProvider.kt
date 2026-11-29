@@ -75,7 +75,16 @@ class DbkuProvider : MainAPI() {
         )
     }
 
+    // dbku only matches Simplified characters: 甄嬛传 finds the show, 甄嬛傳 finds nothing.
+    // Search the converted query first and fall back to the query as typed.
     override suspend fun search(query: String): List<SearchResponse> {
+        val typed = query.trim()
+        val simplified = ChineseConvert.toSimplified(typed)
+        val results = searchOnce(simplified)
+        return if (results.isEmpty() && simplified != typed) searchOnce(typed) else results
+    }
+
+    private suspend fun searchOnce(query: String): List<SearchResponse> {
         val q = URLEncoder.encode(query, "UTF-8")
         val document = app.get("$mainUrl/vodsearch/-------------.html?wd=$q", headers = headers).document
         return document.select("#searchList a.myui-vodlist__thumb")

@@ -76,7 +76,16 @@ class GimyProvider : MainAPI() {
         )
     }
 
+    // Gimy only matches Traditional (Taiwan) characters: 嫁金釵 finds the show, 嫁金钗 finds nothing.
+    // Search the converted query first and fall back to the query as typed.
     override suspend fun search(query: String): List<SearchResponse> {
+        val typed = query.trim()
+        val traditional = ChineseConvert.toTraditional(typed)
+        val results = searchOnce(traditional)
+        return if (results.isEmpty() && traditional != typed) searchOnce(typed) else results
+    }
+
+    private suspend fun searchOnce(query: String): List<SearchResponse> {
         val q = URLEncoder.encode(query, "UTF-8")
         val document = app.get("$mainUrl/vodsearch/-------------.html?wd=$q", headers = headers).document
         return document.select(".news-box-txt-l a.video-pic")
