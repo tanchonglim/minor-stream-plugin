@@ -1,4 +1,4 @@
-version = 2
+version = 3
 
 cloudstream {
     description = "优视频 UVOD (uvod.tv) - Movies, TV Shows, Variety, Anime, Documentaries"
