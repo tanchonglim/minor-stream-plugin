@@ -28,8 +28,8 @@ class DnvodProvider : MainAPI() {
     override val mainPage = mainPageOf(
         "/tv/list/" to "电视剧",
         "/movie/list/" to "电影",
-        "/anime/list/" to "动漫",
         "/show/list/" to "综艺",
+        "/anime/list/" to "动漫",
         "/doc/list/" to "纪录片",
     )
 

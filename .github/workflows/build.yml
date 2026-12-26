@@ -81,6 +81,28 @@ jobs:
           cp **/build/*.cs3 $GITHUB_WORKSPACE/builds
           cp build/plugins.json $GITHUB_WORKSPACE/builds
 
+      # Lists selected third-party plugins next to our own; the .cs3 files stay hosted upstream.
+      # fileHash is dropped because upstream replaces files in place, so a hash recorded here would
+      # stop matching (and block installs) as soon as upstream updates.
+      - name: Add external plugins
+        shell: bash
+        env:
+          EXTERNAL_LIST: https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/plugins.json
+          EXTERNAL_PLUGINS: '["HiAnime", "Kickassanime"]'
+        run: |
+          list="$GITHUB_WORKSPACE/builds/plugins.json"
+          # An upstream problem must not block publishing our own plugins
+          if curl -fsSL --retry 3 "$EXTERNAL_LIST" -o /tmp/external.json &&
+             jq --argjson names "$EXTERNAL_PLUGINS" --slurpfile ext /tmp/external.json \
+               '. + [$ext[0][] | select(.internalName | IN($names[])) | del(.fileHash)]' \
+               "$list" > /tmp/plugins.json; then
+            mv /tmp/plugins.json "$list"
+          else
+            echo "::warning::Could not load external plugins; publishing without them"
+          fi
+          jq -r --argjson names "$EXTERNAL_PLUGINS" \
+            '($names - map(.internalName))[] | "::warning::External plugin \(.) is not listed upstream"' "$list"
+
       - name: Push builds
         run: |
           cd $GITHUB_WORKSPACE/builds

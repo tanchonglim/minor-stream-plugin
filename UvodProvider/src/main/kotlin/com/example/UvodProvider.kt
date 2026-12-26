@@ -236,7 +236,8 @@ class UvodProvider : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        val parts = data.split(":::")
+        // newEpisode() runs fixUrl() on its data, which prepends "$mainUrl/"
+        val parts = data.removePrefix(mainUrl).removePrefix("/").split(":::")
         val videoId = parts.getOrNull(0)?.toIntOrNull() ?: return false
         val fragmentId = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 } ?: return false
         val qualities = parts.getOrNull(2).orEmpty().split(",").mapNotNull { it.toIntOrNull() }
