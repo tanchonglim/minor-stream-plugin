@@ -28,12 +28,12 @@ class GimyProvider : MainAPI() {
 
     // MacCMS type ids; listing uses /vodshow/{type}--------{page}---.html
     override val mainPage = mainPageOf(
-        "2" to "電視劇",
-        "1" to "電影",
-        "3" to "綜藝",
-        "4" to "動漫",
-        "23" to "紀錄片",
-        "54" to "短劇",
+        "2" to "电视剧",
+        "1" to "电影",
+        "3" to "综艺",
+        "4" to "动漫",
+        "23" to "纪录片",
+        "54" to "短剧",
     )
 
     private val videoHrefRegex = Regex("/video/(\\d+)-(\\d+)\\.html")

@@ -1,4 +1,4 @@
-version = 8
+version = 9
 
 cloudstream {
     description = "Chinese streaming site - Movies, TV Shows, Anime, Variety, Documentaries"

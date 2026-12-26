@@ -20,8 +20,8 @@ class PpnixProvider : MainAPI() {
 
     // Listing path: /cn/{movie|tv}/{genre}-{country}--{page-1}-.html
     override val mainPage = mainPageOf(
-        "movie/-" to "电影",
         "tv/-" to "电视剧",
+        "movie/-" to "电影",
         "tv/-中国大陆" to "国产剧",
         "tv/-韩国" to "韩剧",
         "tv/-美国" to "美剧",

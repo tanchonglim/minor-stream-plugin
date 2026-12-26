@@ -34,8 +34,8 @@ class Kuhh4joProvider : MainAPI() {
     private val deviceId = "a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d"
 
     override val mainPage = mainPageOf(
-        "1" to "电影",
         "2" to "电视剧",
+        "1" to "电影",
         "3" to "综艺",
         "4" to "动漫",
         "88" to "短剧",
